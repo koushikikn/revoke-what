@@ -1,10 +1,16 @@
+
 import pytest
 
-from credentials import demo_system, revoke_user
+from credentials import (
+    demo_system,
+    revoke_user,
+    advance_propagation
+)
+
 from auditor import audit_revocation
 
 
-def test_finds_tokens_still_accepted_after_account_revocation():
+def test_finds_credentials_still_accepted():
     system = demo_system()
     revoke_user(system, "alice")
 
@@ -14,12 +20,40 @@ def test_finds_tokens_still_accepted_after_account_revocation():
     assert len(report["still_accepted"]) == 2
 
 
-def test_reports_complete_when_services_stop_accepting_tokens():
+def test_immediate_revocation_stops_email_access():
     system = demo_system()
     revoke_user(system, "alice")
 
-    for token in system["tokens"]:
-        token["service_accepts"] = False
+    report = audit_revocation(system, "alice")
+
+    remaining_services = [
+        item["service"] for item in report["still_accepted"]
+    ]
+
+    assert "Email" not in remaining_services
+
+
+def test_calendar_revocation_propagates_after_one_step():
+    system = demo_system()
+    revoke_user(system, "alice")
+
+    advance_propagation(system, 1)
+
+    report = audit_revocation(system, "alice")
+
+    remaining_services = [
+        item["service"] for item in report["still_accepted"]
+    ]
+
+    assert "Calendar" not in remaining_services
+    assert "Files" in remaining_services
+
+
+def test_all_services_eventually_stop_accepting_credentials():
+    system = demo_system()
+    revoke_user(system, "alice")
+
+    advance_propagation(system, 3)
 
     report = audit_revocation(system, "alice")
 
@@ -27,8 +61,9 @@ def test_reports_complete_when_services_stop_accepting_tokens():
     assert report["still_accepted"] == []
 
 
-def test_requires_account_to_be_revoked_before_audit():
+def test_cannot_audit_active_account():
     system = demo_system()
 
     with pytest.raises(ValueError):
         audit_revocation(system, "alice")
+

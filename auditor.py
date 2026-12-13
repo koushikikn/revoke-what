@@ -1,32 +1,31 @@
+
 def audit_revocation(system, username):
-    """
-    Find credentials owned by a user whose account is disabled
-    but which a service still accepts.
-    """
-    user = system["users"].get(username)
-    if user is None:
-        raise KeyError(f"Unknown user: {username}")
+    """Find credentials still accepted after account revocation."""
 
-    if user["active"]:
-        raise ValueError("Revoke the account before auditing it.")
+    if username not in system["users"]:
+        raise ValueError("User does not exist")
 
-    issued_tokens = [
-        token for token in system["tokens"]
-        if token["owner"] == username
-    ]
+    if system["users"][username]["active"]:
+        raise ValueError("Account has not been revoked")
 
-    still_accepted = [
-        {
-            "token": token["id"],
-            "service": token["service"],
-        }
-        for token in issued_tokens
-        if token["active"] and token["service_accepts"]
-    ]
+    still_accepted = []
+
+    for token in system["tokens"]:
+        if token["owner"] != username:
+            continue
+
+        service = system["services"][token["service"]]
+
+        if service["accepts_tokens"]:
+            still_accepted.append({
+                "token": token["id"],
+                "service": token["service"],
+                "elapsed_steps": service["elapsed_steps"]
+            })
 
     return {
-        "user": username,
-        "total_credentials": len(issued_tokens),
-        "still_accepted": still_accepted,
         "complete": len(still_accepted) == 0,
+        "still_accepted": still_accepted,
+        "services_checked": len(system["services"])
     }
+

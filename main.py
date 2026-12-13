@@ -1,32 +1,61 @@
-from credentials import demo_system, revoke_user
+
+from credentials import (
+    demo_system,
+    revoke_user,
+    advance_propagation
+)
+
 from auditor import audit_revocation
+
+
+def show_report(system, title):
+    print("\n" + "=" * 48)
+    print(title)
+    print("=" * 48)
+
+    report = audit_revocation(system, "alice")
+
+    print(f"Services checked: {report['services_checked']}")
+
+    if report["complete"]:
+        print("RESULT: All services have stopped accepting credentials.")
+    else:
+        print("RESULT: REVOCATION INCOMPLETE")
+
+        for item in report["still_accepted"]:
+            print(
+                f"  WARNING: {item['service']} still accepts "
+                f"{item['token']}"
+            )
+
+    return report
 
 
 def main():
     system = demo_system()
 
-    print("\nREVOKE WHAT? — revocation check")
-    print("--------------------------------")
-    print("Compromised identity: alice")
-    print("Action: revoke alice's account\n")
+    print("REVOKE WHAT?")
+    print("Multi-service credential revocation audit")
 
+    print("\nUser: Alice")
+    print("Services: Email, Calendar, Files")
+
+    print("\nRevoking Alice's account...")
     revoke_user(system, "alice")
 
-    report = audit_revocation(system, "alice")
+    show_report(system, "AUDIT 1: Immediately after revocation")
 
-    print(f"Account active: {system['users']['alice']['active']}")
-    print(f"Credentials issued: {report['total_credentials']}")
-    print(f"Credentials still accepted: {len(report['still_accepted'])}")
+    print("\nAdvancing simulated time by one step...")
+    advance_propagation(system, 1)
 
-    if report["still_accepted"]:
-        print("\nWARNING: access may still exist:")
-        for item in report["still_accepted"]:
-            print(f"  - {item['token']} is still accepted by {item['service']}")
-    else:
-        print("\nNo surviving credentials found in this simulation.")
+    show_report(system, "AUDIT 2: After one propagation step")
 
-    print("\nImportant: this is a simulation, not a check of real services.")
+    print("\nAdvancing simulated time by two more steps...")
+    advance_propagation(system, 2)
+
+    show_report(system, "AUDIT 3: After three propagation steps")
 
 
 if __name__ == "__main__":
     main()
+
