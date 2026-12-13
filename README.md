@@ -20,20 +20,27 @@ Revoke What audits this and identifies that both tokens are still accepted which
 This requires Python 3.10 or later.
 
 1. Clone the repo:
-git clone UR_REPO_URL
+   
+git clone YOUR_REPO_URL
+
 cd revoke_what
 
 2. Create a virtual environement & activate it:
+   
 python -m venv .venv
 
 3. On Windows powershell:
+   
 .venv\Scripts\activate
 
 4. Install dependencies:
+   
 pip install -r requirements.txt
 
 5. Run the tests:
+    
 python -m pytest -q
+
 6. Run the simulation:
 python main.py
 
