@@ -1,56 +1,68 @@
 # REVOKE WHAT?
+A small auditor that checks whether access credentials remain accessible even after the user's account is revoked.
 
-**A credential revocation completeness auditor.**
+# Problem
 
-Disabling a compromised account does not necessarily invalidate credentials that were already issued to other services. REVOKE WHAT? demonstrates this gap with a deterministic, multi-service simulation and an independently callable audit.
+When a user's account on a platform is compromised, the most common line of action is usually to disable the entire account.
 
-## What it demonstrates
+This doesn't necessarily protect the user credentials tied to that account.
 
-Alice has credentials at four simulated services. An account revocation request is sent to each service, but the services process it differently:
+A service may continue accepting an old token even after the identity provider has deactivated the account. This creates a gap where sensitive user data can be accessed by third parties.
 
-| Service | Simulated behaviour |
-|---|---|
-| Email | Revokes immediately |
-| Calendar | Revokes after one simulation step |
-| Files | Revokes after three simulation steps |
-| Legacy API | Continues accepting the credential |
+When an identity is disabled, revocation notifications must reach these services for access to terminate. A delayed or lost notification can leave previously authorized access active.
 
-The auditor checks service-side credential acceptance rather than assuming that disabling the account means access has ended. At the final stage, the first three services reject Alice's credentials while Legacy API still accepts its credential. The overall verdict is **REVOCATION INCOMPLETE**.
+# Scenarios
 
-## Run locally
+REVOKE WHAT? simulates three revocation scenarios across four downstream services: Email, Calendar, Files, and Legacy API.
 
-Requires Python 3.10 or newer.
+- **Normal notification:** All services receive revocation notifications, but process them at different speeds.
+- **Delayed notification:** One service receives its notification late, allowing the original credential to remain usable temporarily.
+- **Lost notification:** One service never receives the notification, so advancing time alone cannot terminate its access.
 
-```bash
-python -m venv .venv
-```
+The Emergency Containment option helps immediately disable access from left over credentials.
 
-Windows PowerShell:
+# Why I Built This
 
-```powershell
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-python -m pytest -q
-python main.py
-python app.py
-```
+Security incidents tend to receive all attention at discovery. An account gets compromised, an attacker gains access, and the issuer deletes the account.
+The project focuses on a deceptively simple security assumption: that revoking an account automatically revokes everything that account could access. By simulating delayed and lost notifications, REVOKE WHAT? demonstrates why revocation needs to be verified across all services rather than simply assumed complete.
 
-Open http://127.0.0.1:5000.
+# Limitations
 
-## Web application
+This is a controlled simulation and proof of concept, not a production identity-management or security auditing tool.
+The project demonstrates a failure model and a method for testing residual access under controlled conditions.
 
-The Flask application serves the frontend and exposes the API from the same origin:
+# How to Run
 
-- `GET /api/state` — inspect current simulation state
-- `POST /api/reset` — reset the browser's simulation
-- `POST /api/revoke` — disable Alice and request service revocation
-- `POST /api/advance` — advance simulated propagation time
-- `POST /api/audit` — run an audit
+**Requirements:** Python 3 and pip.
 
-The browser interface calls these endpoints. The backend owns the simulation and returns the audit data. Per-browser state is stored in Flask's signed session cookie, so separate visitors do not share the same demo state.
+1. Clone the repository:
 
-## Threat model and limitations
+   ```bash
+   git clone https://github.com/koushikikn/revoke-what.git
+   cd revoke-what
+   ```
 
-This is a controlled educational prototype. The services and credentials are simulated; it does not connect to real identity providers, revoke production tokens, or demonstrate a live vulnerability in a named service. The Legacy API is an intentionally non-revoking test case. The project illustrates why systems should verify credential acceptance at downstream services rather than treating a successful account-disable operation as proof of complete revocation.
+2. Install dependencies:
 
-The session cookie is suitable for this isolated demonstration, not a production identity or security system. A production implementation would require real service adapters, authenticated administrative actions, durable audit records, secure session management, and careful handling of credential material.
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+3. Start the application:
+
+   ```bash
+   python app.py
+   ```
+
+4. Open the local address displayed in the terminal, usually:
+
+   ```text
+   http://127.0.0.1:5000
+   ```
+
+5. Run the test suite:
+
+   ```bash
+   python -m pytest -q
+   ```
+
