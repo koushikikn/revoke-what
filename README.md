@@ -1,58 +1,56 @@
-# revoke-what
-A small auditor that checks whether access credentials remain accessible even after the user's account is revoked.
+# REVOKE WHAT?
 
-## Problem Statement
-When a user's account on a platform is compromised, the most common line of action is usually to disable the entire account.
-This doesn't necessarily protect the user credentials tied to that account.
+**A credential revocation completeness auditor.**
 
-A service may continue accepting an old token even after the identity provider has deactivated the account. This creates a gap where sensitive user data can be accessed by third parties.
+Disabling a compromised account does not necessarily invalidate credentials that were already issued to other services. REVOKE WHAT? demonstrates this gap with a deterministic, multi-service simulation and an independently callable audit.
 
-## What this project does
-Revoke What? simulates this situation to audit whether previously issued credentials are still accepted after an account is revoked.
+## What it demonstrates
 
-## Example 
-Alice has access to two services: email and file.
-Her account is revoked, but both services continue accepting her previously issued tokens. 
+Alice has credentials at four simulated services. An account revocation request is sent to each service, but the services process it differently:
 
-Revoke What audits this and identifies that both tokens are still accepted which reports the revocation as incomplete.
+| Service | Simulated behaviour |
+|---|---|
+| Email | Revokes immediately |
+| Calendar | Revokes after one simulation step |
+| Files | Revokes after three simulation steps |
+| Legacy API | Continues accepting the credential |
 
-## Running the project
-This requires Python 3.10 or later.
+The auditor checks service-side credential acceptance rather than assuming that disabling the account means access has ended. At the final stage, the first three services reject Alice's credentials while Legacy API still accepts its credential. The overall verdict is **REVOCATION INCOMPLETE**.
 
-1. Clone the repo:
+## Run locally
 
-git clone UR_REPO_URL
+Requires Python 3.10 or newer.
 
-cd revoke_what
-
-2. Create a virtual environement & activate it:
-
+```bash
 python -m venv .venv
+```
 
-3. On Windows powershell:
+Windows PowerShell:
 
-.venv\Scripts\activate
-
-4. Install dependencies:
-
+```powershell
+.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-
-5. Run the tests:
-
 python -m pytest -q
-6. Run the simulation:
 python main.py
+python app.py
+```
 
-## Limitations
-This is an educational prototype using simulated accounts, tokens and services. It does not connect to real credentials. 
+Open http://127.0.0.1:5000.
 
-This project's purpose is to demonstrate and test the distinction between solely deactivating an account and the termination of previously issued access.
+## Web application
 
-## Why I built this
-Security incidents tend to receive all attention at discovery. An account gets compromised, an attacker gains access and the issuer deletes the account.
+The Flask application serves the frontend and exposes the API from the same origin:
 
-But what happens after? Disabling the account can create the impression that all's safe, yet credentials like tokens, API etc., may continue to work across services. 
+- `GET /api/state` — inspect current simulation state
+- `POST /api/reset` — reset the browser's simulation
+- `POST /api/revoke` — disable Alice and request service revocation
+- `POST /api/advance` — advance simulated propagation time
+- `POST /api/audit` — run an audit
 
-This provides a leeway for further compromise of user access. 
+The browser interface calls these endpoints. The backend owns the simulation and returns the audit data. Per-browser state is stored in Flask's signed session cookie, so separate visitors do not share the same demo state.
 
-This project works on a small testable system that checks what access remains, rather than assuming that revocation was complete.
+## Threat model and limitations
+
+This is a controlled educational prototype. The services and credentials are simulated; it does not connect to real identity providers, revoke production tokens, or demonstrate a live vulnerability in a named service. The Legacy API is an intentionally non-revoking test case. The project illustrates why systems should verify credential acceptance at downstream services rather than treating a successful account-disable operation as proof of complete revocation.
+
+The session cookie is suitable for this isolated demonstration, not a production identity or security system. A production implementation would require real service adapters, authenticated administrative actions, durable audit records, secure session management, and careful handling of credential material.

@@ -2,68 +2,141 @@
 import pytest
 
 from credentials import (
-    demo_system,
-    revoke_user,
-    advance_propagation
+    SYSTEMS,
+    create_system,
+    revoke_account,
+    advance_time,
 )
-
-from auditor import audit_revocation
-
-
-def test_finds_credentials_still_accepted():
-    system = demo_system()
-    revoke_user(system, "alice")
-
-    report = audit_revocation(system, "alice")
-
-    assert report["complete"] is False
-    assert len(report["still_accepted"]) == 2
+from app import app
 
 
-def test_immediate_revocation_stops_email_access():
-    system = demo_system()
-    revoke_user(system, "alice")
-
-    report = audit_revocation(system, "alice")
-
-    remaining_services = [
-        item["service"] for item in report["still_accepted"]
-    ]
-
-    assert "Email" not in remaining_services
+@pytest.fixture
+def client():
+    app.config["TESTING"] = True
+    with app.test_client() as client:
+        yield client
 
 
-def test_calendar_revocation_propagates_after_one_step():
-    system = demo_system()
-    revoke_user(system, "alice")
-
-    advance_propagation(system, 1)
-
-    report = audit_revocation(system, "alice")
-
-    remaining_services = [
-        item["service"] for item in report["still_accepted"]
-    ]
-
-    assert "Calendar" not in remaining_services
-    assert "Files" in remaining_services
+def prepare_revocation(system):
+    revoke_account(system)
 
 
-def test_all_services_eventually_stop_accepting_credentials():
-    system = demo_system()
-    revoke_user(system, "alice")
-
-    advance_propagation(system, 3)
-
-    report = audit_revocation(system, "alice")
-
-    assert report["complete"] is True
-    assert report["still_accepted"] == []
+def notify_service(client, system, service_name):
+    return client.post(
+        f"/test-service/{service_name}/revoke",
+        headers={
+            "X-Experiment-ID": system["experiment_id"],
+            "Authorization": f"Bearer {system['original_credential']}",
+        },
+    )
 
 
-def test_cannot_audit_active_account():
-    system = demo_system()
+def test_original_credential_accepted_before_revocation(client):
+    system = create_system()
+    response = client.get(
+        "/test-service/Email/protected",
+        headers={
+            "X-Experiment-ID": system["experiment_id"],
+            "Authorization": f"Bearer {system['original_credential']}",
+        },
+    )
+    assert response.status_code == 200
 
-    with pytest.raises(ValueError):
-        audit_revocation(system, "alice")
+
+def test_wrong_credential_rejected(client):
+    system = create_system()
+    response = client.get(
+        "/test-service/Email/protected",
+        headers={
+            "X-Experiment-ID": system["experiment_id"],
+            "Authorization": "Bearer wrong-credential",
+        },
+    )
+    assert response.status_code == 401
+
+
+def test_normal_notification_revokes_credential(client):
+    system = create_system()
+    prepare_revocation(system)
+
+    response = notify_service(client, system, "Email")
+    assert response.status_code == 200
+
+    access = client.get(
+        "/test-service/Email/protected",
+        headers={
+            "X-Experiment-ID": system["experiment_id"],
+            "Authorization": f"Bearer {system['original_credential']}",
+        },
+    )
+    assert access.status_code == 401
+
+
+def test_lost_notification_leaves_credential_usable(client):
+    system = create_system("lost")
+    prepare_revocation(system)
+
+    response = notify_service(client, system, "Legacy API")
+    assert response.status_code == 202
+
+    advance_time(system, 20)
+
+    access = client.get(
+        "/test-service/Legacy API/protected",
+        headers={
+            "X-Experiment-ID": system["experiment_id"],
+            "Authorization": f"Bearer {system['original_credential']}",
+        },
+    )
+    assert access.status_code == 200
+
+
+def test_delayed_notification_eventually_revokes_credential(client):
+    system = create_system("delayed")
+    prepare_revocation(system)
+
+    response = notify_service(client, system, "Legacy API")
+    assert response.status_code == 200
+
+    headers = {
+        "X-Experiment-ID": system["experiment_id"],
+        "Authorization": f"Bearer {system['original_credential']}",
+    }
+
+    before = client.get(
+        "/test-service/Legacy API/protected",
+        headers=headers,
+    )
+    assert before.status_code == 200
+
+    advance_time(system, 6)
+
+    after = client.get(
+        "/test-service/Legacy API/protected",
+        headers=headers,
+    )
+    assert after.status_code == 401
+
+
+def test_emergency_invalidation_rejects_credential(client):
+    system = create_system()
+    prepare_revocation(system)
+
+    response = client.post(
+        "/test-service/Email/invalidate",
+        headers={
+            "X-Experiment-ID": system["experiment_id"],
+            "Authorization": f"Bearer {system['original_credential']}",
+        },
+    )
+    assert response.status_code == 200
+
+    access = client.get(
+        "/test-service/Email/protected",
+        headers={
+            "X-Experiment-ID": system["experiment_id"],
+            "Authorization": f"Bearer {system['original_credential']}",
+        },
+    )
+    assert access.status_code == 401
 

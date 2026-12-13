@@ -1,0 +1,129 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>REVOKE WHAT?</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <main class="container">
+
+        <header class="header">
+            <div class="eyebrow">SECURITY RESEARCH / INCIDENT RESPONSE</div>
+            <h1>REVOKE WHAT?</h1>
+            <p>Disabling an identity does not guarantee that its access has ended.</p>
+        </header>
+
+        <section class="panel controls">
+            <div class="section-label">01 / CONTROL PANEL</div>
+
+            <div class="control-layout">
+                <div class="scenario-control">
+                    <label for="scenario">Failure scenario</label>
+                    <select id="scenario">
+                        <option value="normal">Normal propagation</option>
+                        <option value="delayed">Delayed notification</option>
+                        <option value="lost">Lost notification</option>
+                    </select>
+                    <p id="scenario-description"></p>
+                </div>
+
+                <div class="identity-control">
+                    <div class="identity-details">
+                        <span class="muted">IDENTITY</span>
+                        <strong>Alice</strong>
+                        <span id="account-status" class="status-pill">ACTIVE</span>
+                        <span class="muted">STEP <strong id="step">0</strong></span>
+                    </div>
+
+                    <div class="actions">
+                        <button id="revoke">Revoke account</button>
+                        <button id="advance" class="secondary" disabled>
+                            Advance time
+                        </button>
+                        <button id="reset" class="text-button">
+                            Reset
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel services-panel">
+            <div class="section-heading">
+                <div class="section-label">02 / SERVICE STATUS</div>
+                <span class="muted">ALICE'S ORIGINAL CREDENTIAL</span>
+            </div>
+
+            <div id="services" class="services-grid"></div>
+        </section>
+
+        <div class="operations-grid">
+
+            <section class="panel operation-panel">
+                <div class="section-label">03 / INDEPENDENT AUDIT</div>
+                <p class="panel-description">
+                    Test whether the original credential still grants access.
+                </p>
+
+                <button id="audit">Run audit &amp; replay credential</button>
+
+                <div id="audit-results" class="results-list">
+                    <p class="empty-state">No audit performed yet.</p>
+                </div>
+            </section>
+
+            <section class="panel operation-panel">
+                <div class="section-label">04 / CONTAINMENT</div>
+                <p class="panel-description">
+                    Invalidate surviving access and verify the original credential again.
+                </p>
+
+                <button id="contain" disabled>Contain residual access</button>
+
+                <div id="containment-results" class="results-list">
+                    <p class="empty-state">Awaiting containment.</p>
+                </div>
+            </section>
+
+        </div>
+
+        <section class="panel results-panel">
+            <div class="section-heading">
+                <div class="section-label">05 / EXPERIMENT RESULTS</div>
+                <span id="verdict" class="verdict neutral">NOT AUDITED</span>
+            </div>
+
+            <div id="measurements" class="metrics-grid">
+                <div class="metric">
+                    <span>Residual access</span>
+                    <strong id="metric-residual">—</strong>
+                </div>
+                <div class="metric">
+                    <span>Successful attempts</span>
+                    <strong id="metric-attempts">—</strong>
+                </div>
+                <div class="metric">
+                    <span>Time since revocation</span>
+                    <strong id="metric-time">—</strong>
+                </div>
+                <div class="metric">
+                    <span>Containment</span>
+                    <strong id="metric-containment">—</strong>
+                </div>
+            </div>
+        </section>
+
+        <footer>
+            Controlled simulation. No real identity provider or external credential is accessed.
+        </footer>
+
+    </main>
+
+    <script src="/app.js"></script>
+</body>
+</html>
+
+

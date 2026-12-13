@@ -1,61 +1,32 @@
-
-from credentials import (
-    demo_system,
-    revoke_user,
-    advance_propagation
-)
-
+from credentials import demo_system
 from auditor import audit_revocation
 
 
-def show_report(system, title):
-    print("\n" + "=" * 48)
-    print(title)
-    print("=" * 48)
-
-    report = audit_revocation(system, "alice")
-
-    print(f"Services checked: {report['services_checked']}")
-
+def print_audit(report, stage):
+    print(f"\n{'=' * 58}\nREVOCATION AUDIT — {stage}\n{'=' * 58}")
+    print(f"User: {report['user']} | Account disabled: {report['account_disabled']}")
+    print(f"Simulation step: {report['step']}\n")
+    for item in report["results"]:
+        print(f"{item['service']:<15} {item['status']}")
+    print("-" * 58)
     if report["complete"]:
-        print("RESULT: All services have stopped accepting credentials.")
+        print("VERDICT: REVOCATION COMPLETE")
     else:
-        print("RESULT: REVOCATION INCOMPLETE")
-
+        print("VERDICT: REVOCATION INCOMPLETE")
         for item in report["still_accepted"]:
-            print(
-                f"  WARNING: {item['service']} still accepts "
-                f"{item['token']}"
-            )
-
-    return report
+            print(f"  STILL ACCEPTED: {item['service']}")
+    print("=" * 58)
 
 
 def main():
     system = demo_system()
-
-    print("REVOKE WHAT?")
-    print("Multi-service credential revocation audit")
-
-    print("\nUser: Alice")
-    print("Services: Email, Calendar, Files")
-
-    print("\nRevoking Alice's account...")
-    revoke_user(system, "alice")
-
-    show_report(system, "AUDIT 1: Immediately after revocation")
-
-    print("\nAdvancing simulated time by one step...")
-    advance_propagation(system, 1)
-
-    show_report(system, "AUDIT 2: After one propagation step")
-
-    print("\nAdvancing simulated time by two more steps...")
-    advance_propagation(system, 2)
-
-    show_report(system, "AUDIT 3: After three propagation steps")
+    system.revoke_user("Alice")
+    print_audit(audit_revocation(system), "IMMEDIATELY AFTER REVOCATION")
+    system.advance_time(1)
+    print_audit(audit_revocation(system), "AFTER ONE PROPAGATION STEP")
+    system.advance_time(2)
+    print_audit(audit_revocation(system), "AFTER THREE PROPAGATION STEPS")
 
 
 if __name__ == "__main__":
     main()
-
